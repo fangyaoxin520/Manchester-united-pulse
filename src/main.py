@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-from news import fetch_news
+from news import fetch_news, fetch_prematch
 from notifier import push_all
 
 CONFIG_PATH = os.path.join(ROOT, "config.json")
@@ -56,7 +56,7 @@ def build_news_section(news_items):
     return "\n".join(lines)
 
 
-def build_markdown(config, news_items, match_info, is_demo, is_sample=False):
+def build_markdown(config, news_items, match_info, is_demo, is_sample=False, prematch=None):
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     title = "🔴 曼联消息速递"
     parts = [f"# {title}", f"> 更新时间：{now}", ""]
@@ -70,6 +70,17 @@ def build_markdown(config, news_items, match_info, is_demo, is_sample=False):
         parts.append("## ⚽ 赛程 / 战报")
         parts.append(match_info)
         parts.append("")
+    if prematch:
+        if prematch.get("发布会"):
+            parts.append("## 🎙️ 赛前发布会")
+            for i, n in enumerate(prematch["发布会"], 1):
+                parts.append(f"{i}. {n['title']}")
+            parts.append("")
+        if prematch.get("赛前分析"):
+            parts.append("## 📊 赛前分析 / 前瞻")
+            for i, n in enumerate(prematch["赛前分析"], 1):
+                parts.append(f"{i}. {n['title']}")
+            parts.append("")
     if news_items:
         parts.append("## 📰 最新新闻")
         parts.append(build_news_section(news_items))
@@ -112,7 +123,23 @@ def main():
     new_items = [n for n in raw_news if n["link"] not in sent]
     print(f"[main] 共 {len(raw_news)} 条，新消息 {len(new_items)} 条")
 
-    # 2. 抓取比赛数据（可选）
+    # 2a. 抓取赛前内容（发布会/分析），按已推送记录去重
+    prematch = None
+    if config.get("prematch_enabled", True):
+        raw_pre = fetch_prematch(config.get("prematch_each", 3))
+        prematch = {}
+        for label, items in raw_pre.items():
+            fresh = [n for n in items if n["link"] not in sent]
+            if fresh:
+                prematch[label] = fresh
+                for n in fresh:
+                    sent.add(n["link"])
+        if not prematch:
+            prematch = None
+        else:
+            print(f"[main] 赛前内容: " + ", ".join(f"{k} {len(v)}条" for k, v in prematch.items()))
+
+    # 2b. 抓取比赛数据（可选）
     match_info = ""
     af = config.get("api_football", {})
     if af.get("enabled") and af.get("api_key"):
@@ -130,7 +157,7 @@ def main():
             print(f"[main] 比赛数据抓取失败: {e}")
 
     # 3. 组装消息
-    title, markdown_text = build_markdown(config, new_items, match_info, is_demo, is_sample)
+    title, markdown_text = build_markdown(config, new_items, match_info, is_demo, is_sample, prematch)
     html_body = build_html(title, markdown_text, new_items)
 
     # 4. 推送

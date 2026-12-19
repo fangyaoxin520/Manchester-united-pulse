@@ -1,6 +1,7 @@
 """推送模块：企业微信机器人、ntfy、邮件三种渠道。"""
 import json
 import smtplib
+from email.header import Header
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 import requests
@@ -20,18 +21,15 @@ def push_wecom(webhook, markdown_text):
 def push_ntfy(topic, title, text):
     """ntfy.sh 推送：浏览器/手机 App 通知，无需注册。
 
-    用 JSON body 传标题/正文，避免 HTTP 头 latin-1 编码限制
-    （标题含 emoji 或中文时放 headers 会报 UnicodeEncodeError）。
+    正文用 UTF-8 的 data；标题含中文/emoji，HTTP 头只能 latin-1，
+    因此按 RFC 2047 编码（ntfy 会自动解码回原文），避免乱码或报错。
     """
     url = f"https://ntfy.sh/{topic}"
+    encoded_title = Header(title, "utf-8").encode()
     resp = requests.post(
         url,
-        json={
-            "topic": topic,
-            "title": title,
-            "message": text,
-            "tags": ["soccer", "red_circle"],
-        },
+        data=text.encode("utf-8"),
+        headers={"Title": encoded_title, "Tags": "soccer,red_circle"},
         timeout=20,
     )
     resp.raise_for_status()

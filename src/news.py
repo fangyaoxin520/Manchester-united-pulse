@@ -1,6 +1,18 @@
 """新闻抓取模块：从 Google News RSS 抓取曼联相关新闻。"""
+import re
 import feedparser
 from datetime import datetime, timezone
+
+
+def clean_title(title, source=""):
+    """去掉标题末尾的 ' - 来源名' 后缀，让推送更简洁可读。"""
+    if not title:
+        return title
+    # Google News 标题格式通常是 "新闻标题 - 来源名"
+    cleaned = re.sub(r"\s+-\s+[^-]{1,20}$", "", title)
+    # 去掉 HTML 实体（如 &nbsp;）
+    cleaned = cleaned.replace("&nbsp;", " ").strip()
+    return cleaned or title
 
 
 def fetch_news(urls, limit=10):
@@ -27,7 +39,7 @@ def fetch_news(urls, limit=10):
             if hasattr(entry, "source"):
                 source = getattr(entry.source, "title", "") or ""
             items.append({
-                "title": title,
+                "title": clean_title(title, source),
                 "link": link,
                 "published": published,
                 "source": source,

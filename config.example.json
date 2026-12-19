@@ -1,0 +1,31 @@
+{
+  "keywords": ["Manchester United", "曼联"],
+  "news_sources": [
+    "https://news.google.com/rss/search?q=Manchester+United&hl=en-US&gl=US&ceid=US:en",
+    "https://news.google.com/rss/search?q=%E6%9B%BC%E8%81%94&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
+  ],
+  "max_news_per_run": 10,
+
+  "api_football": {
+    "enabled": false,
+    "api_key": "",
+    "team_id": 985,
+    "note": "免费版 https://www.api-football.com/ 每天100次调用；team_id 985 为曼联。用于赛程/战报。"
+  },
+
+  "push_channels": {
+    "wecom_webhook": "",
+    "ntfy_topic": "",
+    "email": {
+      "enabled": false,
+      "smtp_host": "smtp.qq.com",
+      "smtp_port": 465,
+      "sender": "",
+      "password": "",
+      "receivers": []
+    }
+  },
+
+  "demo_mode": true,
+  "demo_note": "demo_mode=true 时即使没配置推送渠道，也会把结果写入 output/ 目录并在控制台打印，方便先看到效果。正式推送时改为 false 并配置渠道。"
+}

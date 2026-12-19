@@ -1,0 +1,11 @@
+# 本地配置（含密钥，切勿提交）
+config.json
+
+# 演示输出
+output/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

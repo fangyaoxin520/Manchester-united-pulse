@@ -2,8 +2,8 @@ name: 曼联历史周刊
 
 on:
   schedule:
-    # 每周一北京时间 09:00（UTC 01:00）推送 2 条历史内容
-    - cron: '0 1 * * 1'
+    # 每周二、周五北京时间 09:00（UTC 01:00）各推送 1 条历史内容
+    - cron: '0 1 * * 2,5'
   workflow_dispatch:  # 允许手动触发测试
 
 permissions:

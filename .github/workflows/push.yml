@@ -2,8 +2,8 @@ name: 曼联消息定时推送
 
 on:
   schedule:
-    # 每 2 小时推送一次（UTC 时间，北京时间 = UTC+8）
-    - cron: '0 */2 * * *'
+    # 每天 4 次：北京时间 8:00 / 12:00 / 18:00 / 22:00（UTC = 北京时间 - 8）
+    - cron: '0 0,4,10,14 * * *'
   workflow_dispatch:  # 允许手动触发
 
 # 显式授予写权限，确保去重记录 data/sent.json 能提交回仓库
@@ -36,6 +36,8 @@ jobs:
               "https://news.google.com/rss/search?q=%E6%9B%BC%E8%81%94%20%E8%B6%B3%E7%90%83&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
             ],
             "max_news_per_run": 10,
+            "prematch_enabled": True,
+            "prematch_each": 3,
             "api_football": {
               "enabled": bool(os.getenv("API_FOOTBALL_KEY")),
               "api_key": os.getenv("API_FOOTBALL_KEY", ""),

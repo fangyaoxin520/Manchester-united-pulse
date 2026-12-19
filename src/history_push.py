@@ -100,7 +100,7 @@ def today_event(now):
 
 
 def build_message(cards, te, now):
-    lines = ["# 🏰 曼联历史周刊", f"> {now.strftime('%Y-%m-%d')} · 每周两则", ""]
+    lines = ["# 🏰 曼联历史周刊", f"> {now.strftime('%Y-%m-%d')} · 每周二 / 周五", ""]
     if te:
         lines.append("## 📅 历史上的今天")
         lines.append(f"**{te['title']}**")
@@ -137,7 +137,12 @@ def main():
     with open(HISTORY_PATH, "r", encoding="utf-8") as f:
         h = json.load(f)
     state = load_state()
-    cards = pick_cards(build_cards(h), state, 2)
+    # 每次推送条数：默认 1（每周二、周五各 1 条）；可用环境变量 HISTORY_COUNT 覆盖
+    try:
+        count = max(1, int(os.getenv("HISTORY_COUNT", "1")))
+    except ValueError:
+        count = 1
+    cards = pick_cards(build_cards(h), state, count)
     te = today_event(now)
     msg = build_message(cards, te, now)
     title = "🏰 曼联历史周刊"

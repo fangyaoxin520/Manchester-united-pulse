@@ -46,8 +46,8 @@ jobs:
               "ntfy_topic": os.getenv("NTFY_TOPIC", ""),
               "email": {
                 "enabled": bool(os.getenv("EMAIL_PASSWORD")),
-                "smtp_host": os.getenv("SMTP_HOST", "smtp.qq.com"),
-                "smtp_port": int(os.getenv("SMTP_PORT", "465")),
+                "smtp_host": os.getenv("SMTP_HOST") or "smtp.qq.com",
+                "smtp_port": int(os.getenv("SMTP_PORT") or "465"),
                 "sender": os.getenv("EMAIL_SENDER", ""),
                 "password": os.getenv("EMAIL_PASSWORD", ""),
                 "receivers": [x for x in os.getenv("EMAIL_RECEIVERS", "").split(",") if x]

@@ -1,0 +1,61 @@
+{
+  "club": {
+    "name": "Manchester United F.C.",
+    "name_zh": "曼彻斯特联足球俱乐部",
+    "founded": "1878年3月5日（原名 Newton Heath LYR F.C.，1902年更名为 Manchester United）",
+    "stadium": "老特拉福德球场（Old Trafford）",
+    "capacity": 74158,
+    "nickname": "红魔（The Red Devils）",
+    "league": "英格兰超级联赛（Premier League）",
+    "colors": ["红色", "白色", "黑色"],
+    "motto": "Glory Glory Man United",
+    "source": "https://en.wikipedia.org/wiki/Manchester_United_F.C."
+  },
+  "honours": [
+    {"name": "英格兰顶级联赛冠军", "count": 20, "note": "含英超及各时期顶级联赛，英格兰纪录"},
+    {"name": "欧洲冠军杯 / 欧冠冠军", "count": 3, "note": "1968、1999、2008"},
+    {"name": "英格兰足总杯冠军", "count": 13, "note": "最近一次 2024 年 2-1 击败曼城"},
+    {"name": "英格兰联赛杯冠军", "count": 6, "note": ""},
+    {"name": "英格兰社区盾 / 慈善盾", "count": 21, "note": "含并列夺冠"},
+    {"name": "欧洲优胜者杯冠军", "count": 1, "note": "1991"},
+    {"name": "欧洲超级杯冠军", "count": 1, "note": "1991"},
+    {"name": "欧联杯冠军", "count": 1, "note": "2017"},
+    {"name": "洲际杯冠军", "count": 1, "note": "1999"},
+    {"name": "国际足联世俱杯冠军", "count": 1, "note": "2008"}
+  ],
+  "legends": [
+    {"name": "马特·巴斯比爵士 (Sir Matt Busby)", "role": "传奇主帅", "desc": "打造“巴斯比宝贝”，1968 年率队成为首支夺得欧冠的英格兰球队。慕尼黑空难后重建球队。"},
+    {"name": "博比·查尔顿 (Bobby Charlton)", "role": "曼联三圣", "desc": "1966 年世界杯冠军成员，长期保持队史进球纪录，球队大使。", "image": "bobby_charlton.jpg"},
+    {"name": "乔治·贝斯特 (George Best)", "role": "曼联三圣", "desc": "1968 年金球奖得主，被誉为天才边锋。", "image": "george_best.jpg"},
+    {"name": "丹尼斯·劳 (Denis Law)", "role": "曼联三圣", "desc": "苏格兰射手，与查尔顿、贝斯特并称“曼联三圣”。"},
+    {"name": "亚历克斯·弗格森爵士 (Sir Alex Ferguson)", "role": "功勋主帅", "desc": "1986–2013 执教，率队夺得 13 次英超、2 次欧冠等众多荣誉，1999 年三冠王功臣。"},
+    {"name": "瑞恩·吉格斯 (Ryan Giggs)", "role": "传奇边锋", "desc": "英格兰足球史上荣誉最多的球员之一，一支球队效力生涯逾 20 年。"},
+    {"name": "韦恩·鲁尼 (Wayne Rooney)", "role": "队史头号射手", "desc": "2017 年超越查尔顿成为曼联队史最佳射手。"},
+    {"name": "克里斯蒂亚诺·罗纳尔多 (Cristiano Ronaldo)", "role": "传奇球星", "desc": "2008 年助曼联夺欧冠并获金球奖，后创纪录转会皇马，2021 年回归。"}
+  ],
+  "milestones": [
+    {"year": "1878", "event": "球队以 Newton Heath LYR F.C. 名义成立。"},
+    {"year": "1902", "event": "更名为 Manchester United F.C.。"},
+    {"year": "1910", "event": "老特拉福德球场启用。"},
+    {"year": "1958", "event": "慕尼黑空难，8 名球员及多名职员罹难，巴斯比爵士带队重建。"},
+    {"year": "1968", "event": "首支夺得欧洲冠军杯的英格兰球队。"},
+    {"year": "1991", "event": "夺得欧洲优胜者杯与欧洲超级杯。"},
+    {"year": "1999", "event": "英超、足总杯、欧冠“三冠王”，英格兰足球史首支。"},
+    {"year": "2008", "event": "夺得欧冠与世俱杯，C 罗获金球奖。"},
+    {"year": "2013", "event": "弗格森爵士退休，结束 27 年执教。"},
+    {"year": "2017", "event": "夺得欧联杯冠军。"},
+    {"year": "2024", "event": "足总杯决赛 2-1 击败曼城，夺得队史第 13 座足总杯。"}
+  ],
+  "gallery": [
+    {"file": "old_trafford.jpg", "title": "老特拉福德球场", "desc": "梦剧场，可容纳 74,158 人"},
+    {"file": "old_trafford_1920s.jpg", "title": "1920 年代的老特拉福德", "desc": "球队早期主场历史影像"},
+    {"file": "united_trinity.jpg", "title": "曼联三圣雕像", "desc": "查尔顿、劳、贝斯特"},
+    {"file": "ferguson_statue.jpg", "title": "弗格森爵士雕像", "desc": "老特拉福德场外"},
+    {"file": "busby_statue.jpg", "title": "巴斯比爵士雕像", "desc": "纪念传奇主帅"},
+    {"file": "stretford_end.jpg", "title": "斯特雷特福德看台", "desc": "老特拉福德标志性看台"},
+    {"file": "bobby_charlton.jpg", "title": "博比·查尔顿", "desc": "1966 年的传奇球星"},
+    {"file": "george_best.jpg", "title": "乔治·贝斯特", "desc": "1976 年的天才边锋"},
+    {"file": "munich_memorial.jpg", "title": "慕尼黑空难纪念牌", "desc": "悼念 1958 年罹难者"}
+  ],
+  "data_note": "荣誉次数与历史资料来自维基百科，可能随时间更新；实时赛程/积分请配置 API-FOOTBALL 后获取。"
+}

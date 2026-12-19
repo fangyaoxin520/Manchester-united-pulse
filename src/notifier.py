@@ -18,12 +18,20 @@ def push_wecom(webhook, markdown_text):
 
 
 def push_ntfy(topic, title, text):
-    """ntfy.sh 推送：浏览器/手机 App 通知，无需注册。"""
+    """ntfy.sh 推送：浏览器/手机 App 通知，无需注册。
+
+    用 JSON body 传标题/正文，避免 HTTP 头 latin-1 编码限制
+    （标题含 emoji 或中文时放 headers 会报 UnicodeEncodeError）。
+    """
     url = f"https://ntfy.sh/{topic}"
     resp = requests.post(
         url,
-        data=text.encode("utf-8"),
-        headers={"Title": title, "Tags": "soccer,red_circle"},
+        json={
+            "topic": topic,
+            "title": title,
+            "message": text,
+            "tags": ["soccer", "red_circle"],
+        },
         timeout=20,
     )
     resp.raise_for_status()

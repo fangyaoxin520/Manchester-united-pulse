@@ -5,6 +5,8 @@
     "https://news.google.com/rss/search?q=%E6%9B%BC%E8%81%94&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
   ],
   "max_news_per_run": 10,
+  "prematch_enabled": true,
+  "prematch_each": 3,
 
   "api_football": {
     "enabled": false,

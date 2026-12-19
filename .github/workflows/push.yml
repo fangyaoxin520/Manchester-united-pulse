@@ -1,0 +1,77 @@
+name: 曼联消息定时推送
+
+on:
+  schedule:
+    # 每 2 小时推送一次（UTC 时间，北京时间 = UTC+8）
+    - cron: '0 */2 * * *'
+  workflow_dispatch:  # 允许手动触发
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 从 Secrets 生成配置文件
+        run: |
+          python - <<'PY'
+          import json, os
+          cfg = {
+            "keywords": ["Manchester United", "曼联"],
+            "news_sources": [
+              "https://news.google.com/rss/search?q=Manchester+United&hl=en-US&gl=US&ceid=US:en",
+              "https://news.google.com/rss/search?q=%E6%9B%BC%E8%81%94&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
+            ],
+            "max_news_per_run": 10,
+            "api_football": {
+              "enabled": bool(os.getenv("API_FOOTBALL_KEY")),
+              "api_key": os.getenv("API_FOOTBALL_KEY", ""),
+              "team_id": 985
+            },
+            "push_channels": {
+              "wecom_webhook": os.getenv("WECOM_WEBHOOK", ""),
+              "ntfy_topic": os.getenv("NTFY_TOPIC", ""),
+              "email": {
+                "enabled": bool(os.getenv("EMAIL_PASSWORD")),
+                "smtp_host": os.getenv("SMTP_HOST", "smtp.qq.com"),
+                "smtp_port": int(os.getenv("SMTP_PORT", "465")),
+                "sender": os.getenv("EMAIL_SENDER", ""),
+                "password": os.getenv("EMAIL_PASSWORD", ""),
+                "receivers": [x for x in os.getenv("EMAIL_RECEIVERS", "").split(",") if x]
+              }
+            },
+            "demo_mode": False
+          }
+          json.dump(cfg, open("config.json", "w"), ensure_ascii=False, indent=2)
+          print("配置已生成")
+          PY
+        env:
+          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+          EMAIL_RECEIVERS: ${{ secrets.EMAIL_RECEIVERS }}
+
+      - name: 运行推送
+        run: python src/main.py
+
+      - name: 保存去重记录
+        if: always()
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add data/sent.json 2>/dev/null || true
+          git diff --staged --quiet || git commit -m "chore: 更新已推送记录 [skip ci]"
+          git push 2>/dev/null || true

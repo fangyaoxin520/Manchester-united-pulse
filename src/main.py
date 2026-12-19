@@ -51,8 +51,8 @@ def save_sent(sent):
 def build_news_section(news_items):
     lines = []
     for i, n in enumerate(news_items, 1):
-        src = f" · {n['source']}" if n.get("source") else ""
-        lines.append(f"{i}. **{n['title']}**{src}\n   [阅读全文]({n['link']})")
+        # 标题已含来源（如"... - 新浪网"），这里不再重复加，也不放打不开的跳转链接
+        lines.append(f"{i}. {n['title']}")
     return "\n".join(lines)
 
 

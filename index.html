@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>曼联资料库 · Manchester United Pulse</title>
+<style>
+  :root{
+    --red:#c8102e; --red-dark:#8f0c22; --gold:#d4af37; --ink:#1a1a1a;
+    --bg:#f5f3f0; --card:#fff; --muted:#6b6b6b; --line:#e5e0db;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+  header{background:linear-gradient(135deg,var(--red-dark),var(--red));color:#fff;padding:48px 24px 40px;text-align:center;position:relative;overflow:hidden}
+  header:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,transparent,transparent 18px,rgba(255,255,255,.03) 18px,rgba(255,255,255,.03) 36px)}
+  header h1{font-size:2.3rem;letter-spacing:2px;position:relative;z-index:1}
+  header p{opacity:.9;margin-top:8px;position:relative;z-index:1}
+  .badge{display:inline-block;background:var(--gold);color:var(--red-dark);font-weight:700;padding:3px 12px;border-radius:20px;font-size:.8rem;margin-top:14px;position:relative;z-index:1}
+  .wrap{max-width:1100px;margin:0 auto;padding:32px 20px 60px}
+  .section{margin-bottom:44px}
+  .section h2{font-size:1.5rem;color:var(--red-dark);border-left:5px solid var(--red);padding-left:12px;margin-bottom:18px;display:flex;align-items:center;gap:8px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;text-align:center}
+  .stat .num{font-size:2rem;font-weight:800;color:var(--red)}
+  .stat .lbl{font-size:.85rem;color:var(--muted);margin-top:4px}
+  .honours{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+  .honour{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;padding:16px 18px}
+  .honour .name{font-weight:700}
+  .honour .count{font-size:1.6rem;color:var(--red);font-weight:800;float:right;line-height:1}
+  .honour .note{font-size:.8rem;color:var(--muted);margin-top:6px;clear:both}
+  .legends{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .legend{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+  .legend img{width:100%;height:150px;object-fit:cover;background:#ddd;display:block}
+  .legend .ph{height:150px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#8f0c22,#c8102e);color:rgba(255,255,255,.85);font-size:3rem;font-weight:800;letter-spacing:3px}
+  .legend .body{padding:14px 16px}
+  .legend .name{font-weight:700;color:var(--red-dark)}
+  .legend .role{font-size:.78rem;color:var(--gold);font-weight:700;margin:2px 0 6px}
+  .legend .desc{font-size:.85rem;color:var(--muted)}
+  .timeline{position:relative;padding-left:26px}
+  .timeline:before{content:"";position:absolute;left:7px;top:4px;bottom:4px;width:2px;background:var(--red)}
+  .tl-item{position:relative;padding:0 0 18px 8px}
+  .tl-item:before{content:"";position:absolute;left:-23px;top:7px;width:12px;height:12px;border-radius:50%;background:var(--red);border:3px solid #fff;box-shadow:0 0 0 2px var(--red)}
+  .tl-year{font-weight:800;color:var(--red);margin-right:10px}
+  .tl-text{font-size:.9rem}
+  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+  .gallery figure{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .gallery img{width:100%;height:160px;object-fit:cover;display:block}
+  .gallery figcaption{padding:10px 12px}
+  .gallery .t{font-weight:700;font-size:.92rem}
+  .gallery .d{font-size:.78rem;color:var(--muted)}
+  .notice{background:#fff8e6;border:1px solid #f0d98a;border-radius:10px;padding:14px 18px;font-size:.88rem;color:#7a5b00;margin-bottom:30px}
+  footer{text-align:center;color:var(--muted);font-size:.82rem;padding:24px;border-top:1px solid var(--line)}
+  a{color:var(--red)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔴 曼联资料库</h1>
+  <p>Manchester United Pulse · 实时推送 + 历史资料 + 数据图库</p>
+  <span class="badge">THE RED DEVILS · EST. 1878</span>
+</header>
+
+<div class="wrap">
+  <div class="notice" id="notice"></div>
+
+  <section class="section">
+    <h2>🏟️ 俱乐部概况</h2>
+    <div class="stats" id="clubStats"></div>
+  </section>
+
+  <section class="section">
+    <h2>🏆 荣誉室</h2>
+    <div class="honours" id="honours"></div>
+  </section>
+
+  <section class="section">
+    <h2>⭐ 传奇名将</h2>
+    <div class="legends" id="legends"></div>
+  </section>
+
+  <section class="section">
+    <h2>📜 历史里程碑</h2>
+    <div class="timeline" id="timeline"></div>
+  </section>
+
+  <section class="section">
+    <h2>🖼️ 珍贵图库</h2>
+    <div class="gallery" id="gallery"></div>
+  </section>
+</div>
+
+<footer>
+  数据来源：维基百科 · 图片来自 Wikimedia Commons · 本页面用于资料展示，实时消息请配置推送渠道
+</footer>
+
+<script>
+const DATA = {
+  "club": {
+    "name": "Manchester United F.C.",
+    "name_zh": "曼彻斯特联足球俱乐部",
+    "founded": "1878年3月5日（原名 Newton Heath LYR F.C.，1902年更名为 Manchester United）",
+    "stadium": "老特拉福德球场（Old Trafford）",
+    "capacity": 74158,
+    "nickname": "红魔（The Red Devils）",
+    "league": "英格兰超级联赛（Premier League）",
+    "colors": ["红色", "白色", "黑色"],
+    "motto": "Glory Glory Man United",
+    "source": "https://en.wikipedia.org/wiki/Manchester_United_F.C."
+  },
+  "honours": [
+    {"name": "英格兰顶级联赛冠军", "count": 20, "note": "含英超及各时期顶级联赛，英格兰纪录"},
+    {"name": "欧洲冠军杯 / 欧冠冠军", "count": 3, "note": "1968、1999、2008"},
+    {"name": "英格兰足总杯冠军", "count": 13, "note": "最近一次 2024 年 2-1 击败曼城"},
+    {"name": "英格兰联赛杯冠军", "count": 6, "note": ""},
+    {"name": "英格兰社区盾 / 慈善盾", "count": 21, "note": "含并列夺冠"},
+    {"name": "欧洲优胜者杯冠军", "count": 1, "note": "1991"},
+    {"name": "欧洲超级杯冠军", "count": 1, "note": "1991"},
+    {"name": "欧联杯冠军", "count": 1, "note": "2017"},
+    {"name": "洲际杯冠军", "count": 1, "note": "1999"},
+    {"name": "国际足联世俱杯冠军", "count": 1, "note": "2008"}
+  ],
+  "legends": [
+    {"name": "马特·巴斯比爵士 (Sir Matt Busby)", "role": "传奇主帅", "desc": "打造“巴斯比宝贝”，1968 年率队成为首支夺得欧冠的英格兰球队。慕尼黑空难后重建球队。"},
+    {"name": "博比·查尔顿 (Bobby Charlton)", "role": "曼联三圣", "desc": "1966 年世界杯冠军成员，长期保持队史进球纪录，球队大使。", "image": "bobby_charlton.jpg"},
+    {"name": "乔治·贝斯特 (George Best)", "role": "曼联三圣", "desc": "1968 年金球奖得主，被誉为天才边锋。", "image": "george_best.jpg"},
+    {"name": "丹尼斯·劳 (Denis Law)", "role": "曼联三圣", "desc": "苏格兰射手，与查尔顿、贝斯特并称“曼联三圣”。"},
+    {"name": "亚历克斯·弗格森爵士 (Sir Alex Ferguson)", "role": "功勋主帅", "desc": "1986–2013 执教，率队夺得 13 次英超、2 次欧冠等众多荣誉，1999 年三冠王功臣。"},
+    {"name": "瑞恩·吉格斯 (Ryan Giggs)", "role": "传奇边锋", "desc": "英格兰足球史上荣誉最多的球员之一，一支球队效力生涯逾 20 年。"},
+    {"name": "韦恩·鲁尼 (Wayne Rooney)", "role": "队史头号射手", "desc": "2017 年超越查尔顿成为曼联队史最佳射手。"},
+    {"name": "克里斯蒂亚诺·罗纳尔多 (Cristiano Ronaldo)", "role": "传奇球星", "desc": "2008 年助曼联夺欧冠并获金球奖，后创纪录转会皇马，2021 年回归。"}
+  ],
+  "milestones": [
+    {"year": "1878", "event": "球队以 Newton Heath LYR F.C. 名义成立。"},
+    {"year": "1902", "event": "更名为 Manchester United F.C.。"},
+    {"year": "1910", "event": "老特拉福德球场启用。"},
+    {"year": "1958", "event": "慕尼黑空难，8 名球员及多名职员罹难，巴斯比爵士带队重建。"},
+    {"year": "1968", "event": "首支夺得欧洲冠军杯的英格兰球队。"},
+    {"year": "1991", "event": "夺得欧洲优胜者杯与欧洲超级杯。"},
+    {"year": "1999", "event": "英超、足总杯、欧冠“三冠王”，英格兰足球史首支。"},
+    {"year": "2008", "event": "夺得欧冠与世俱杯，C 罗获金球奖。"},
+    {"year": "2013", "event": "弗格森爵士退休，结束 27 年执教。"},
+    {"year": "2017", "event": "夺得欧联杯冠军。"},
+    {"year": "2024", "event": "足总杯决赛 2-1 击败曼城，夺得队史第 13 座足总杯。"}
+  ],
+  "gallery": [
+    {"file": "old_trafford.jpg", "title": "老特拉福德球场", "desc": "梦剧场，可容纳 74,158 人"},
+    {"file": "old_trafford_1920s.jpg", "title": "1920 年代的老特拉福德", "desc": "球队早期主场历史影像"},
+    {"file": "united_trinity.jpg", "title": "曼联三圣雕像", "desc": "查尔顿、劳、贝斯特"},
+    {"file": "ferguson_statue.jpg", "title": "弗格森爵士雕像", "desc": "老特拉福德场外"},
+    {"file": "busby_statue.jpg", "title": "巴斯比爵士雕像", "desc": "纪念传奇主帅"},
+    {"file": "stretford_end.jpg", "title": "斯特雷特福德看台", "desc": "老特拉福德标志性看台"},
+    {"file": "bobby_charlton.jpg", "title": "博比·查尔顿", "desc": "1966 年的传奇球星"},
+    {"file": "george_best.jpg", "title": "乔治·贝斯特", "desc": "1976 年的天才边锋"},
+    {"file": "munich_memorial.jpg", "title": "慕尼黑空难纪念牌", "desc": "悼念 1958 年罹难者"}
+  ],
+  "data_note": "荣誉次数与历史资料来自维基百科，可能随时间更新；实时赛程/积分请配置 API-FOOTBALL 后获取。"
+};
+const IMG = "assets/";
+
+document.getElementById("notice").textContent = DATA.data_note;
+
+// 俱乐部概况
+const c = DATA.club;
+document.getElementById("clubStats").innerHTML = `
+  <div class="stat"><div class="num">${c.founded.slice(0,4)}</div><div class="lbl">成立年份</div></div>
+  <div class="stat"><div class="num">${c.capacity.toLocaleString()}</div><div class="lbl">球场容量</div></div>
+  <div class="stat"><div class="num">20+3</div><div class="lbl">联赛+欧冠冠军</div></div>
+  <div class="stat"><div class="num">${c.nickname.match(/[一-龥]+/)?.[0]||'红魔'}</div><div class="lbl">昵称</div></div>
+  <div class="stat" style="grid-column:span 2"><div class="num" style="font-size:1.1rem">${c.stadium}</div><div class="lbl">主场</div></div>
+`;
+
+// 荣誉室
+document.getElementById("honours").innerHTML = DATA.honours.map(h => `
+  <div class="honour">
+    <span class="count">${h.count}</span>
+    <div class="name">${h.name}</div>
+    <div class="note">${h.note||'&nbsp;'}</div>
+  </div>`).join("");
+
+// 传奇名将
+document.getElementById("legends").innerHTML = DATA.legends.map(l => `
+  <div class="legend">
+    ${l.image ? `<img src="${IMG}${l.image}" alt="${l.name}">` : `<div class="ph">${(l.name.match(/[A-Za-z]+/g)||['MUFC']).slice(0,2).map(w=>w[0]).join('')}</div>`}
+    <div class="body">
+      <div class="name">${l.name}</div>
+      <div class="role">${l.role}</div>
+      <div class="desc">${l.desc}</div>
+    </div>
+  </div>`).join("");
+
+// 里程碑
+document.getElementById("timeline").innerHTML = DATA.milestones.map(m => `
+  <div class="tl-item"><span class="tl-year">${m.year}</span><span class="tl-text">${m.event}</span></div>`).join("");
+
+// 图库
+document.getElementById("gallery").innerHTML = DATA.gallery.map(g => `
+  <figure>
+    <img src="${IMG}${g.file}" alt="${g.title}" loading="lazy">
+    <figcaption><div class="t">${g.title}</div><div class="d">${g.desc}</div></figcaption>
+  </figure>`).join("");
+</script>
+</body>
+</html>

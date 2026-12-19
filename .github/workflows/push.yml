@@ -32,8 +32,8 @@ jobs:
           cfg = {
             "keywords": ["Manchester United", "曼联"],
             "news_sources": [
-              "https://news.google.com/rss/search?q=Manchester+United&hl=en-US&gl=US&ceid=US:en",
-              "https://news.google.com/rss/search?q=%E6%9B%BC%E8%81%94&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
+              "https://news.google.com/rss/search?q=%E6%9B%BC%E8%81%94&hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+              "https://news.google.com/rss/search?q=%E6%9B%BC%E8%81%94%20%E8%B6%B3%E7%90%83&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
             ],
             "max_news_per_run": 10,
             "api_football": {

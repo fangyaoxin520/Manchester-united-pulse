@@ -5,12 +5,18 @@ from datetime import datetime, timezone
 
 
 def clean_title(title, source=""):
-    """去掉标题末尾的 ' - 来源名' 后缀，让推送更简洁可读。"""
+    """清洗标题：去掉来源后缀和 SEO 关键词堆砌，让推送简洁可读。"""
     if not title:
         return title
-    # Google News 标题格式通常是 "新闻标题 - 来源名"
-    cleaned = re.sub(r"\s+-\s+[^-]{1,20}$", "", title)
-    # 去掉 HTML 实体（如 &nbsp;）
+    cleaned = title
+    # 1) 去掉末尾 " - 来源名"（Google News 格式），最多去两层
+    for _ in range(2):
+        cleaned = re.sub(r"\s+-\s+[^-]{1,20}$", "", cleaned)
+    # 2) 新浪系标题常带 "|关键词1|关键词2_来源" 堆砌，只保留第一段
+    if "|" in cleaned:
+        cleaned = cleaned.split("|")[0]
+    cleaned = re.sub(r"_[^_]{1,20}$", "", cleaned)  # 去掉尾部 _新浪新闻 之类
+    # 3) 去掉 HTML 实体
     cleaned = cleaned.replace("&nbsp;", " ").strip()
     return cleaned or title
 

@@ -1,0 +1,39 @@
+name: 曼联历史周刊
+
+on:
+  schedule:
+    # 每周一北京时间 09:00（UTC 01:00）推送 2 条历史内容
+    - cron: '0 1 * * 1'
+  workflow_dispatch:  # 允许手动触发测试
+
+permissions:
+  contents: write
+
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装依赖
+        run: pip install requests
+
+      - name: 推送历史周刊
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python src/history_push.py
+
+      - name: 保存轮换记录
+        if: always()
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add data/history_state.json 2>/dev/null || true
+          git diff --staged --quiet || git commit -m "chore: 更新历史周刊轮换记录 [skip ci]"
+          git push 2>/dev/null || true

@@ -55,6 +55,52 @@ def fetch_news(urls, limit=10):
     return items[:limit]
 
 
+def fetch_prematch(limit_each=3):
+    """抓取赛前相关内容：发布会 / 赛前分析 / 首发前瞻（中文源）。
+
+    返回 dict: {"发布会": [...], "赛前分析": [...]}
+    每条含 {title, link, published}。这些源本身只在赛前有内容，空则跳过。
+    """
+    groups = {
+        "发布会": [
+            ("发布会", "曼联%20赛前发布会"),
+            ("发布会", "曼联%20主帅%20发布会"),
+        ],
+        "赛前分析": [
+            ("前瞻", "曼联%20前瞻"),
+            ("分析", "曼联%20赛前分析%20首发"),
+        ],
+    }
+    result = {}
+    for label, sources in groups.items():
+        picked = []
+        seen = set()
+        for _, q in sources:
+            url = f"https://news.google.com/rss/search?q={q}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
+            try:
+                feed = feedparser.parse(url)
+            except Exception as e:
+                print(f"[news] 赛前源抓取失败 {q}: {e}")
+                continue
+            for e in feed.entries:
+                link = getattr(e, "link", "")
+                raw_title = getattr(e, "title", "")
+                if not link or not raw_title or link in seen:
+                    continue
+                seen.add(link)
+                picked.append({
+                    "title": clean_title(raw_title),
+                    "link": link,
+                    "published": getattr(e, "published", "") or getattr(e, "updated", ""),
+                })
+                if len(picked) >= limit_each:
+                    break
+            if len(picked) >= limit_each:
+                break
+        result[label] = picked
+    return result
+
+
 if __name__ == "__main__":
     import json
     urls = [

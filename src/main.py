@@ -3,10 +3,11 @@
 
 流程：
 1. 读取配置
-2. 抓取新闻（+ 可选比赛数据）
-3. 与已推送记录去重
-4. 组装 Markdown / HTML 消息
-5. 推送到所有配置渠道；demo 模式写入本地 output/
+2. 抓取最新新闻（按真实时间排序 + 时效过滤）
+3. 与已推送记录去重（稳定标题指纹 + guid）
+4. 解码真实原文链接 + 抓正文摘要
+5. 组装适合 ntfy 的 Markdown 消息（<=4KB）
+6. 推送到所有配置渠道；成功后才记录已推送
 """
 import os
 import sys
@@ -18,11 +19,14 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 from news import fetch_news, fetch_prematch
+from enrich import enrich_items, search_url
 from notifier import push_all
 
 CONFIG_PATH = os.path.join(ROOT, "config.json")
 SENT_PATH = os.path.join(ROOT, "data", "sent.json")
 OUTPUT_DIR = os.path.join(ROOT, "output")
+MAX_SENT = 2000          # 有序保留最近 2000 条去重记录
+NTFY_BYTE_LIMIT = 3800   # ntfy 正文上限 4096 bytes，留安全余量
 
 
 def load_config():
@@ -35,36 +39,72 @@ def load_config():
 
 def load_sent():
     if os.path.exists(SENT_PATH):
-        with open(SENT_PATH, "r", encoding="utf-8") as f:
-            return set(json.load(f))
-    return set()
+        try:
+            with open(SENT_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                return list(data)
+        except Exception:
+            pass
+    return []
 
 
-def save_sent(sent):
+def save_sent(items):
     os.makedirs(os.path.dirname(SENT_PATH), exist_ok=True)
-    # 只保留最近 500 条，避免无限增长
-    items = list(sent)[-500:]
+    # 有序列表 FIFO 截断：避免 set 随机截断导致旧记录丢失、新闻重复推送
+    ordered = list(dict.fromkeys(items))[-MAX_SENT:]
     with open(SENT_PATH, "w", encoding="utf-8") as f:
-        json.dump(items, f, ensure_ascii=False, indent=2)
+        json.dump(ordered, f, ensure_ascii=False)
 
 
-def build_news_section(news_items):
+def seen_keys(item):
+    """一条新闻可用于去重的稳定标识（任一命中即视为已推过）。"""
+    return [k for k in (item.get("fingerprint"), item.get("guid"), item.get("link")) if k]
+
+
+def is_seen(item, sent_set):
+    return any(k in sent_set for k in seen_keys(item))
+
+
+def md_link(title, url):
+    safe_url = (url or "").replace(" ", "%20").replace("(", "%28").replace(")", "%29")
+    return f"[{title}]({safe_url})"
+
+
+def dot_time(ts):
+    if not ts:
+        return ""
+    return datetime.fromtimestamp(ts).strftime("%m-%d %H:%M")
+
+
+def build_news_section(news_items, with_excerpt=True, excerpt_chars=95):
     lines = []
     for i, n in enumerate(news_items, 1):
-        # 标题已含来源（如"... - 新浪网"），这里不再重复加，也不放打不开的跳转链接
-        lines.append(f"{i}. {n['title']}")
-    return "\n".join(lines)
+        url = n.get("real_url") or search_url(n.get("title", ""))
+        head = f"**{i}. {n['title']}**"
+        meta = " · ".join(x for x in (n.get("source"), dot_time(n.get("ts", 0))) if x)
+        if meta:
+            head += f"  `{meta}`"
+        lines.append(head)
+        if with_excerpt and n.get("excerpt"):
+            ex = n["excerpt"]
+            if excerpt_chars and len(ex) > excerpt_chars:
+                ex = ex[:excerpt_chars].rstrip("，,、：: ") + "…"
+            lines.append(ex)
+        lines.append(md_link("🔗 查看原文", url))
+        lines.append("")
+    return "\n".join(lines).rstrip()
 
 
-def build_markdown(config, news_items, match_info, is_demo, is_sample=False, prematch=None):
-    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+def build_markdown(config, news_items, match_info, is_demo, is_sample=False, prematch=None, excerpt_chars=95):
+    now = datetime.now().strftime("%m-%d %H:%M")
     title = "🔴 曼联消息速递"
-    parts = [f"# {title}", f"> 更新时间：{now}", ""]
+    parts = [f"# {title}", f"更新时间：{now}", ""]
     if is_demo:
-        parts.append("> ⚠️ 当前为**演示模式**（未配置推送渠道），结果仅保存到本地。")
+        parts.append("> ⚠️ 演示模式：结果仅保存到本地。")
         parts.append("")
     if is_sample:
-        parts.append("> ℹ️ 以下为**示例新闻**（2026-12-18 采集，用于预览效果）；正式运行请配置推送渠道后自动抓取实时新闻。")
+        parts.append("> ℹ️ 示例新闻（用于预览效果）。")
         parts.append("")
     if match_info:
         parts.append("## ⚽ 赛程 / 战报")
@@ -74,26 +114,40 @@ def build_markdown(config, news_items, match_info, is_demo, is_sample=False, pre
         if prematch.get("发布会"):
             parts.append("## 🎙️ 赛前发布会")
             for i, n in enumerate(prematch["发布会"], 1):
-                parts.append(f"{i}. {n['title']}")
+                parts.append(f"{i}. {md_link(n['title'], n.get('real_url') or search_url(n['title']))}")
             parts.append("")
         if prematch.get("赛前分析"):
             parts.append("## 📊 赛前分析 / 前瞻")
             for i, n in enumerate(prematch["赛前分析"], 1):
-                parts.append(f"{i}. {n['title']}")
+                parts.append(f"{i}. {md_link(n['title'], n.get('real_url') or search_url(n['title']))}")
             parts.append("")
     if news_items:
-        parts.append("## 📰 最新新闻")
-        parts.append(build_news_section(news_items))
+        parts.append("## 📰 最新消息")
+        parts.append(build_news_section(news_items, with_excerpt=True, excerpt_chars=excerpt_chars))
         parts.append("")
-    parts.append("—— 数据来源：Google News / API-FOOTBALL")
-    return title, "\n".join(parts)
+    return title, "\n".join(parts).rstrip()
+
+
+def fit_message(config, news_items, match_info, is_demo, is_sample, prematch, byte_limit=NTFY_BYTE_LIMIT):
+    """按 ntfy 字节上限自动裁剪条数/摘要长度，保证整条作为通知送达而非附件。"""
+    for excerpt_chars in (95, 60, 0):
+        n = len(news_items)
+        while True:
+            title, text = build_markdown(
+                config, news_items[:n], match_info, is_demo, is_sample, prematch,
+                excerpt_chars=excerpt_chars,
+            )
+            if len(text.encode("utf-8")) <= byte_limit or n == 0:
+                return title, text
+            n -= 1
 
 
 def build_html(title, markdown_text, news_items):
     """把消息转成适合邮件的简单 HTML。"""
     cards = "".join(
-        f'<li style="margin-bottom:12px"><a href="{n["link"]}" style="color:#c00;text-decoration:none">{n["title"]}</a>'
-        + (f'<span style="color:#888"> · {n["source"]}</span>' if n.get("source") else "")
+        f'<li style="margin-bottom:12px"><a href="{n.get("real_url") or search_url(n["title"])}" '
+        f'style="color:#c00;text-decoration:none">{n["title"]}</a>'
+        + (f'<div style="color:#555;font-size:13px">{n["excerpt"]}</div>' if n.get("excerpt") else "")
         + "</li>"
         for n in news_items
     )
@@ -105,41 +159,45 @@ def build_html(title, markdown_text, news_items):
 
 def main():
     config = load_config()
-    sent = load_sent()
+    sent_list = load_sent()
+    sent = set(sent_list)
     is_demo = config.get("demo_mode", True)
+    max_age_hours = config.get("max_age_hours", 36)
+    enrich_enabled = config.get("enrich_enabled", True)
 
-    # 1. 抓取新闻
-    print("[main] 正在抓取新闻...")
-    raw_news = fetch_news(config.get("news_sources", []), config.get("max_news_per_run", 10))
+    # 1. 抓取新闻（真实时间排序 + 时效过滤）
+    print("[main] 正在抓取最新新闻...")
+    raw_news = fetch_news(
+        config.get("news_sources", []),
+        max(config.get("max_news_per_run", 6) + 6, 12),
+        max_age_hours=max_age_hours,
+    )
     is_sample = False
     if not raw_news and is_demo:
-        # 演示环境（如无外网沙箱）抓取失败时，回退到采集的示例新闻，便于预览效果
         sample_path = os.path.join(ROOT, "data", "sample_news.json")
         if os.path.exists(sample_path):
             with open(sample_path, "r", encoding="utf-8") as f:
                 raw_news = json.load(f)
             is_sample = True
             print("[main] 实时源不可用，使用示例新闻数据（仅用于演示）")
-    new_items = [n for n in raw_news if n["link"] not in sent]
-    print(f"[main] 共 {len(raw_news)} 条，新消息 {len(new_items)} 条")
+    new_items = [n for n in raw_news if not is_seen(n, sent)][:config.get("max_news_per_run", 6)]
+    print(f"[main] 近期新闻 {len(raw_news)} 条，去重后新消息 {len(new_items)} 条")
 
-    # 2a. 抓取赛前内容（发布会/分析），按已推送记录去重
+    # 2a. 赛前内容（发布会/分析），同样按真实时间排序 + 全局去重
     prematch = None
     if config.get("prematch_enabled", True):
-        raw_pre = fetch_prematch(config.get("prematch_each", 3))
+        raw_pre = fetch_prematch(config.get("prematch_each", 3), max_age_hours=max_age_hours + 12)
         prematch = {}
         for label, items in raw_pre.items():
-            fresh = [n for n in items if n["link"] not in sent]
+            fresh = [n for n in items if not is_seen(n, sent)]
             if fresh:
                 prematch[label] = fresh
-                for n in fresh:
-                    sent.add(n["link"])
         if not prematch:
             prematch = None
         else:
-            print(f"[main] 赛前内容: " + ", ".join(f"{k} {len(v)}条" for k, v in prematch.items()))
+            print("[main] 赛前内容: " + ", ".join(f"{k} {len(v)}条" for k, v in prematch.items()))
 
-    # 2b. 抓取比赛数据（可选）
+    # 2b. 比赛数据（可选）
     match_info = ""
     af = config.get("api_football", {})
     if af.get("enabled") and af.get("api_key"):
@@ -156,11 +214,24 @@ def main():
         except Exception as e:
             print(f"[main] 比赛数据抓取失败: {e}")
 
-    # 3. 组装消息
-    title, markdown_text = build_markdown(config, new_items, match_info, is_demo, is_sample, prematch)
-    html_body = build_html(title, markdown_text, new_items)
+    # 3. 内容增强：解码真实原文链接 + 抓摘要
+    if enrich_enabled and (new_items or prematch):
+        print("[main] 正在解码原文链接并提取摘要...")
+        groups = [new_items] + (list(prematch.values()) if prematch else [])
+        for group in groups:
+            enriched = enrich_items(group)
+            group[:] = enriched
+        real_cnt = sum(1 for n in new_items if n.get("is_real_url"))
+        abs_cnt = sum(1 for n in new_items if n.get("excerpt"))
+        print(f"[main] 原文链接 {real_cnt}/{len(new_items)} 条，摘要 {abs_cnt}/{len(new_items)} 条")
 
-    # 4. 推送
+    # 4. 组装消息（自动适应 4KB 限制）
+    title, markdown_text = fit_message(config, new_items, match_info, is_demo, is_sample, prematch)
+    html_body = build_html(title, markdown_text, new_items)
+    print(f"[main] 消息大小: {len(markdown_text.encode('utf-8'))} bytes")
+
+    # 5. 推送
+    to_mark = new_items + [n for items in (prematch.values() if prematch else []) for n in items]
     if is_demo:
         os.makedirs(OUTPUT_DIR, exist_ok=True)
         out_file = os.path.join(OUTPUT_DIR, f"digest_{datetime.now():%Y%m%d_%H%M}.md")
@@ -168,14 +239,19 @@ def main():
             f.write(markdown_text)
         print(f"[main] 演示模式：结果已写入 {out_file}")
         print("\n" + "=" * 50 + "\n" + markdown_text + "\n" + "=" * 50)
+        pushed = ["demo"]
     else:
         pushed = push_all(config, title, markdown_text, html_body)
         print(f"[main] 已推送渠道: {pushed or '无（请检查配置）'}")
 
-    # 5. 记录已推送
-    for n in new_items:
-        sent.add(n["link"])
-    save_sent(sent)
+    # 6. 仅推送成功才记录去重（避免推送失败导致消息永久丢失）
+    if pushed:
+        for n in to_mark:
+            for k in seen_keys(n):
+                sent_list.append(k)
+        save_sent(sent_list)
+    else:
+        print("[main] 推送未成功，本次不写入去重记录，下次会重试")
 
 
 if __name__ == "__main__":

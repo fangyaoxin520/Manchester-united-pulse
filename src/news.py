@@ -1,7 +1,8 @@
-"""新闻抓取模块：从 Google News RSS 抓取曼联相关新闻。"""
+"""新闻抓取模块：从 Google News RSS 抓取曼联相关中文新闻。"""
+import calendar
 import re
+import time
 import feedparser
-from datetime import datetime, timezone
 
 
 def clean_title(title, source=""):
@@ -16,18 +17,67 @@ def clean_title(title, source=""):
     if "|" in cleaned:
         cleaned = cleaned.split("|")[0]
     cleaned = re.sub(r"_[^_]{1,20}$", "", cleaned)  # 去掉尾部 _新浪新闻 之类
-    # 3) 去掉 HTML 实体
-    cleaned = cleaned.replace("&nbsp;", " ").strip()
+    # 3) 去掉 HTML 实体和零宽字符
+    cleaned = cleaned.replace("&nbsp;", " ").replace("\u200b", "").strip()
     return cleaned or title
 
 
-def fetch_news(urls, limit=10):
+def title_fingerprint(title):
+    """归一化标题指纹：同一新闻的不同链接/转载变体也能被识别为重复。"""
+    t = clean_title(title)
+    t = re.sub(r"^\[?流言板\]?\s*", "", t)
+    t = re.sub(r"[\s\W_]+", "", t, flags=re.UNICODE).lower()
+    return t[:90]
+
+
+def entry_timestamp(entry):
+    """从 feedparser 条目取真实 UTC 时间戳；失败返回 0。"""
+    tp = getattr(entry, "published_parsed", None) or getattr(entry, "updated_parsed", None)
+    if tp:
+        try:
+            return calendar.timegm(tp)
+        except Exception:
+            pass
+    return 0
+
+
+def _build_item(entry, max_age_hours, seen_guid, seen_fp, cutoff):
+    link = getattr(entry, "link", "")
+    raw_title = getattr(entry, "title", "")
+    if not link or not raw_title:
+        return None
+    guid = getattr(entry, "guid", "") or link
+    title = clean_title(raw_title, getattr(getattr(entry, "source", None), "title", "") or "")
+    fp = title_fingerprint(title)
+    ts = entry_timestamp(entry)
+    # 只保留近期新闻，避免 Google 按相关性混入旧文章
+    if ts and ts < cutoff:
+        return None
+    if guid in seen_guid or (fp and fp in seen_fp):
+        return None
+    seen_guid.add(guid)
+    if fp:
+        seen_fp.add(fp)
+    return {
+        "title": title,
+        "link": link,
+        "guid": guid,
+        "fingerprint": fp,
+        "published": getattr(entry, "published", "") or getattr(entry, "updated", ""),
+        "ts": ts,
+        "source": getattr(getattr(entry, "source", None), "title", "") or "",
+    }
+
+
+def fetch_news(urls, limit=10, max_age_hours=36):
     """
-    抓取多个 RSS 源，返回按时间倒序去重后的新闻列表。
-    每条: {title, link, published, source}
+    抓取多个 RSS 源，按真实发布时间倒序去重后返回最新条目。
+    每条: {title, link, guid, fingerprint, published, ts, source}
     """
     items = []
-    seen_links = set()
+    seen_guid = set()
+    seen_fp = set()
+    cutoff = time.time() - max_age_hours * 3600
     for url in urls:
         try:
             feed = feedparser.parse(url)
@@ -35,47 +85,37 @@ def fetch_news(urls, limit=10):
             print(f"[news] 抓取失败 {url}: {e}")
             continue
         for entry in feed.entries:
-            link = getattr(entry, "link", "")
-            title = getattr(entry, "title", "")
-            if not link or not title or link in seen_links:
-                continue
-            seen_links.add(link)
-            published = getattr(entry, "published", "") or getattr(entry, "updated", "")
-            source = ""
-            if hasattr(entry, "source"):
-                source = getattr(entry.source, "title", "") or ""
-            items.append({
-                "title": clean_title(title, source),
-                "link": link,
-                "published": published,
-                "source": source,
-            })
-    # 按发布时间倒序（字符串近似排序，可靠 enough）
-    items.sort(key=lambda x: x["published"], reverse=True)
+            item = _build_item(entry, max_age_hours, seen_guid, seen_fp, cutoff)
+            if item:
+                items.append(item)
+    # 用真实时间戳排序（不要用 RFC822 日期字符串排序，星期缩写会让顺序错乱）
+    items.sort(key=lambda x: x["ts"], reverse=True)
     return items[:limit]
 
 
-def fetch_prematch(limit_each=3):
+def fetch_prematch(limit_each=3, max_age_hours=48):
     """抓取赛前相关内容：发布会 / 赛前分析 / 首发前瞻（中文源）。
 
     返回 dict: {"发布会": [...], "赛前分析": [...]}
-    每条含 {title, link, published}。这些源本身只在赛前有内容，空则跳过。
+    同样按真实时间排序并过滤旧文章，保证推送的是最新赛前信息。
     """
     groups = {
         "发布会": [
-            ("发布会", "曼联%20赛前发布会"),
-            ("发布会", "曼联%20主帅%20发布会"),
+            "曼联%20赛前发布会",
+            "曼联%20主帅%20发布会",
         ],
         "赛前分析": [
-            ("前瞻", "曼联%20前瞻"),
-            ("分析", "曼联%20赛前分析%20首发"),
+            "曼联%20前瞻",
+            "曼联%20赛前分析%20首发",
         ],
     }
     result = {}
-    for label, sources in groups.items():
+    cutoff = time.time() - max_age_hours * 3600
+    for label, queries in groups.items():
         picked = []
-        seen = set()
-        for _, q in sources:
+        seen_guid = set()
+        seen_fp = set()
+        for q in queries:
             url = f"https://news.google.com/rss/search?q={q}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
             try:
                 feed = feedparser.parse(url)
@@ -83,21 +123,11 @@ def fetch_prematch(limit_each=3):
                 print(f"[news] 赛前源抓取失败 {q}: {e}")
                 continue
             for e in feed.entries:
-                link = getattr(e, "link", "")
-                raw_title = getattr(e, "title", "")
-                if not link or not raw_title or link in seen:
-                    continue
-                seen.add(link)
-                picked.append({
-                    "title": clean_title(raw_title),
-                    "link": link,
-                    "published": getattr(e, "published", "") or getattr(e, "updated", ""),
-                })
-                if len(picked) >= limit_each:
-                    break
-            if len(picked) >= limit_each:
-                break
-        result[label] = picked
+                item = _build_item(e, max_age_hours, seen_guid, seen_fp, cutoff)
+                if item:
+                    picked.append(item)
+        picked.sort(key=lambda x: x["ts"], reverse=True)
+        result[label] = picked[:limit_each]
     return result
 
 

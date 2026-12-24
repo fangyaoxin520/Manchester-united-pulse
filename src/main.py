@@ -12,7 +12,10 @@
 import os
 import sys
 import json
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
+
+# GitHub Actions 服务器是 UTC 时区；所有展示时间统一按北京时间（UTC+8）
+CST = timezone(timedelta(hours=8))
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -74,7 +77,7 @@ def md_link(title, url):
 def dot_time(ts):
     if not ts:
         return ""
-    return datetime.fromtimestamp(ts).strftime("%m-%d %H:%M")
+    return datetime.fromtimestamp(ts, CST).strftime("%m-%d %H:%M")
 
 
 def build_news_section(news_items, with_excerpt=True, excerpt_chars=95):
@@ -97,7 +100,7 @@ def build_news_section(news_items, with_excerpt=True, excerpt_chars=95):
 
 
 def build_markdown(config, news_items, match_info, is_demo, is_sample=False, prematch=None, excerpt_chars=95):
-    now = datetime.now().strftime("%m-%d %H:%M")
+    now = datetime.now(CST).strftime("%m-%d %H:%M")
     title = "🔴 曼联消息速递"
     parts = [f"# {title}", f"更新时间：{now}", ""]
     if is_demo:
@@ -162,7 +165,8 @@ def main():
     sent_list = load_sent()
     sent = set(sent_list)
     is_demo = config.get("demo_mode", True)
-    max_age_hours = config.get("max_age_hours", 36)
+    max_age_hours = config.get("max_age_hours", 24)
+    prematch_max_age = config.get("prematch_max_age_hours", 30)
     enrich_enabled = config.get("enrich_enabled", True)
 
     # 1. 抓取新闻（真实时间排序 + 时效过滤）
@@ -186,7 +190,7 @@ def main():
     # 2a. 赛前内容（发布会/分析），同样按真实时间排序 + 全局去重
     prematch = None
     if config.get("prematch_enabled", True):
-        raw_pre = fetch_prematch(config.get("prematch_each", 3), max_age_hours=max_age_hours + 12)
+        raw_pre = fetch_prematch(config.get("prematch_each", 3), max_age_hours=prematch_max_age)
         prematch = {}
         for label, items in raw_pre.items():
             fresh = [n for n in items if not is_seen(n, sent)]
@@ -234,7 +238,7 @@ def main():
     to_mark = new_items + [n for items in (prematch.values() if prematch else []) for n in items]
     if is_demo:
         os.makedirs(OUTPUT_DIR, exist_ok=True)
-        out_file = os.path.join(OUTPUT_DIR, f"digest_{datetime.now():%Y%m%d_%H%M}.md")
+        out_file = os.path.join(OUTPUT_DIR, f"digest_{datetime.now(CST):%Y%m%d_%H%M}.md")
         with open(out_file, "w", encoding="utf-8") as f:
             f.write(markdown_text)
         print(f"[main] 演示模式：结果已写入 {out_file}")

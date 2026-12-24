@@ -47,11 +47,22 @@ def _build_item(entry, max_age_hours, seen_guid, seen_fp, cutoff):
     if not link or not raw_title:
         return None
     guid = getattr(entry, "guid", "") or link
-    title = clean_title(raw_title, getattr(getattr(entry, "source", None), "title", "") or "")
+    source = getattr(getattr(entry, "source", None), "title", "") or ""
+    title = clean_title(raw_title, source)
+    # 过滤清洗后几乎无内容的垃圾条目（如只剩 "新浪网·" 的来源占位）
+    core = re.sub(r"[\s\W_]+", "", title, flags=re.UNICODE)
+    if len(core) < 4:
+        return None
+    src_core = re.sub(r"[\s\W_]+", "", source, flags=re.UNICODE)
+    if src_core and core == src_core:
+        return None
     fp = title_fingerprint(title)
     ts = entry_timestamp(entry)
+    # 没有发布时间的条目不可信，直接丢弃
+    if not ts:
+        return None
     # 只保留近期新闻，避免 Google 按相关性混入旧文章
-    if ts and ts < cutoff:
+    if ts < cutoff:
         return None
     if guid in seen_guid or (fp and fp in seen_fp):
         return None
@@ -65,11 +76,11 @@ def _build_item(entry, max_age_hours, seen_guid, seen_fp, cutoff):
         "fingerprint": fp,
         "published": getattr(entry, "published", "") or getattr(entry, "updated", ""),
         "ts": ts,
-        "source": getattr(getattr(entry, "source", None), "title", "") or "",
+        "source": source,
     }
 
 
-def fetch_news(urls, limit=10, max_age_hours=36):
+def fetch_news(urls, limit=10, max_age_hours=24):
     """
     抓取多个 RSS 源，按真实发布时间倒序去重后返回最新条目。
     每条: {title, link, guid, fingerprint, published, ts, source}
@@ -93,7 +104,7 @@ def fetch_news(urls, limit=10, max_age_hours=36):
     return items[:limit]
 
 
-def fetch_prematch(limit_each=3, max_age_hours=48):
+def fetch_prematch(limit_each=3, max_age_hours=30):
     """抓取赛前相关内容：发布会 / 赛前分析 / 首发前瞻（中文源）。
 
     返回 dict: {"发布会": [...], "赛前分析": [...]}

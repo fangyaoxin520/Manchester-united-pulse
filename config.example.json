@@ -5,7 +5,8 @@
     "https://news.google.com/rss/search?q=%E6%9B%BC%E8%81%94%20%E8%B6%B3%E7%90%83&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
   ],
   "max_news_per_run": 6,
-  "max_age_hours": 36,
+  "max_age_hours": 24,
+  "prematch_max_age_hours": 30,
   "enrich_enabled": true,
   "prematch_enabled": true,
   "prematch_each": 2,

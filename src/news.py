@@ -104,11 +104,29 @@ def fetch_news(urls, limit=10, max_age_hours=24):
     return items[:limit]
 
 
-def fetch_prematch(limit_each=3, max_age_hours=30):
-    """抓取赛前相关内容：发布会 / 赛前分析 / 首发前瞻（中文源）。
+# 竞彩/预测类垃圾内容（常把过期比赛重新发布为"新文章"，需剔除）
+PREMARKET_BLACKLIST = re.compile(
+    r"(预测|竞彩|北单|赔率|怎么买|胜负彩|连红|专家方案|比分推荐|进球数预测|周[一二三四五六日天]\d{3})"
+)
 
+
+def _is_prematch_relevant(title, opponent_terms):
+    """赛前内容必须针对下一场对手，且不是竞彩预测类垃圾。"""
+    if PREMARKET_BLACKLIST.search(title or ""):
+        return False
+    if opponent_terms:
+        low = (title or "").lower()
+        if not any(t.lower() in low for t in opponent_terms if t):
+            return False
+    return True
+
+
+def fetch_prematch(limit_each=3, max_age_hours=30, opponent_terms=None):
+    """抓取针对下一场对手的赛前内容：发布会 / 赛前分析 / 首发前瞻（中文源）。
+
+    opponent_terms: 下一场对手的中文/英文称呼列表；提供后只保留标题含该对手的条目，
+    避免 Google News 按相关性返回过期对阵（如两周前水晶宫）的旧文。
     返回 dict: {"发布会": [...], "赛前分析": [...]}
-    同样按真实时间排序并过滤旧文章，保证推送的是最新赛前信息。
     """
     groups = {
         "发布会": [
@@ -135,8 +153,11 @@ def fetch_prematch(limit_each=3, max_age_hours=30):
                 continue
             for e in feed.entries:
                 item = _build_item(e, max_age_hours, seen_guid, seen_fp, cutoff)
-                if item:
-                    picked.append(item)
+                if not item:
+                    continue
+                if not _is_prematch_relevant(item["title"], opponent_terms):
+                    continue
+                picked.append(item)
         picked.sort(key=lambda x: x["ts"], reverse=True)
         result[label] = picked[:limit_each]
     return result

@@ -187,19 +187,35 @@ def main():
     new_items = [n for n in raw_news if not is_seen(n, sent)][:config.get("max_news_per_run", 6)]
     print(f"[main] 近期新闻 {len(raw_news)} 条，去重后新消息 {len(new_items)} 条")
 
-    # 2a. 赛前内容（发布会/分析），同样按真实时间排序 + 全局去重
+    # 2a. 赛前内容（发布会/分析）：先查下一场对手，只推针对该对手的内容（防旧文混入）
     prematch = None
     if config.get("prematch_enabled", True):
-        raw_pre = fetch_prematch(config.get("prematch_each", 3), max_age_hours=prematch_max_age)
-        prematch = {}
-        for label, items in raw_pre.items():
-            fresh = [n for n in items if not is_seen(n, sent)]
-            if fresh:
-                prematch[label] = fresh
-        if not prematch:
-            prematch = None
-        else:
-            print("[main] 赛前内容: " + ", ".join(f"{k} {len(v)}条" for k, v in prematch.items()))
+        opp_terms = None
+        try:
+            from fixtures import get_next_match
+            nm = get_next_match()
+            if nm and nm.get("days_until", 99) <= 5:
+                opp_terms = nm["terms"]
+                print(f"[main] 下一场对手: {nm['opponent_en']}（北京时间 {nm['kickoff_cst']}，{nm['days_until']:.1f} 天后）")
+            elif nm:
+                print(f"[main] 下一场对手 {nm['opponent_en']} 还有 {nm['days_until']:.1f} 天，赛前板块暂不推送")
+            else:
+                print("[main] 近期无比赛，跳过赛前板块")
+        except Exception as e:
+            print(f"[main] 赛程查询失败，跳过赛前板块: {e}")
+        if opp_terms:
+            raw_pre = fetch_prematch(
+                config.get("prematch_each", 3), max_age_hours=prematch_max_age, opponent_terms=opp_terms
+            )
+            prematch = {}
+            for label, items in raw_pre.items():
+                fresh = [n for n in items if not is_seen(n, sent)]
+                if fresh:
+                    prematch[label] = fresh
+            if not prematch:
+                prematch = None
+            else:
+                print("[main] 赛前内容: " + ", ".join(f"{k} {len(v)}条" for k, v in prematch.items()))
 
     # 2b. 比赛数据（可选）
     match_info = ""

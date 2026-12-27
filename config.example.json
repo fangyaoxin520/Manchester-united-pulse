@@ -6,7 +6,7 @@
   ],
   "max_news_per_run": 6,
   "max_age_hours": 24,
-  "prematch_max_age_hours": 30,
+  "prematch_max_age_hours": 24,
   "enrich_enabled": true,
   "prematch_enabled": true,
   "prematch_each": 2,

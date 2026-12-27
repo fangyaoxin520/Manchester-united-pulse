@@ -2,8 +2,8 @@ name: 曼联消息定时推送
 
 on:
   schedule:
-    # 每天 4 次：北京时间 8:00 / 12:00 / 18:00 / 22:00（UTC = 北京时间 - 8）
-    - cron: '0 0,4,10,14 * * *'
+    # 每天 1 次：北京时间 08:00（UTC 00:00）
+    - cron: '0 0 * * *'
   workflow_dispatch:  # 允许手动触发
 
 # 显式授予写权限，确保去重记录 data/sent.json 能提交回仓库
@@ -37,7 +37,7 @@ jobs:
             ],
             "max_news_per_run": 6,
             "max_age_hours": 24,
-            "prematch_max_age_hours": 30,
+            "prematch_max_age_hours": 24,
             "enrich_enabled": True,
             "prematch_enabled": True,
             "prematch_each": 2,

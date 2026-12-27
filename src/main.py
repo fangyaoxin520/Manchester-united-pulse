@@ -12,6 +12,7 @@
 import os
 import sys
 import json
+import time
 from datetime import datetime, timezone, timedelta
 
 # GitHub Actions 服务器是 UTC 时区；所有展示时间统一按北京时间（UTC+8）
@@ -80,12 +81,50 @@ def dot_time(ts):
     return datetime.fromtimestamp(ts, CST).strftime("%m-%d %H:%M")
 
 
+def rel_time(ts):
+    """相对现在的时间差，让推送里一眼能看出这条消息有多新。"""
+    if not ts:
+        return ""
+    diff = max(0, time.time() - ts)
+    if diff < 3600:
+        return f"{max(1, int(diff // 60))}分钟前"
+    if diff < 86400:
+        return f"{int(diff // 3600)}小时前"
+    return f"{int(diff // 86400)}天前"
+
+
+def time_label(ts):
+    if not ts:
+        return ""
+    return f"{dot_time(ts)}·{rel_time(ts)}"
+
+
+def drop_stale_by_page(items, max_age_hours, label="新闻"):
+    """用原文页面自己声明的发布时间二次核验：页面发布时间已超窗的直接剔除。
+
+    Google News 偶尔会把旧文章重新收录，其 RSS 时间看着新、但原文页发布时间是旧的；
+    只要页面能读到可信的发布时间且早于截止线，就判定为过期内容。
+    """
+    cutoff = time.time() - max_age_hours * 3600
+    kept = []
+    for n in items:
+        pt = n.get("page_ts") or 0
+        if pt and pt < cutoff:
+            print(
+                f"[main] 剔除过期{label}（原文发布于 {dot_time(pt)}，超过 {max_age_hours} 小时）: "
+                f"{(n.get('title') or '')[:30]}"
+            )
+            continue
+        kept.append(n)
+    return kept
+
+
 def build_news_section(news_items, with_excerpt=True, excerpt_chars=95):
     lines = []
     for i, n in enumerate(news_items, 1):
         url = n.get("real_url") or search_url(n.get("title", ""))
         head = f"**{i}. {n['title']}**"
-        meta = " · ".join(x for x in (n.get("source"), dot_time(n.get("ts", 0))) if x)
+        meta = " · ".join(x for x in (n.get("source"), time_label(n.get("ts", 0))) if x)
         if meta:
             head += f"  `{meta}`"
         lines.append(head)
@@ -244,6 +283,26 @@ def main():
         real_cnt = sum(1 for n in new_items if n.get("is_real_url"))
         abs_cnt = sum(1 for n in new_items if n.get("excerpt"))
         print(f"[main] 原文链接 {real_cnt}/{len(new_items)} 条，摘要 {abs_cnt}/{len(new_items)} 条")
+
+        # 3b. 用原文页自己声明的发布时间再核验一次，剔除"RSS 时间新、原文其实旧"的过期内容
+        if new_items:
+            new_items[:] = drop_stale_by_page(new_items, max_age_hours, "新闻")
+        if prematch:
+            for label in list(prematch.keys()):
+                kept = drop_stale_by_page(prematch[label], prematch_max_age, f"赛前{label}")
+                if kept:
+                    prematch[label] = kept
+                else:
+                    del prematch[label]
+            if not prematch:
+                prematch = None
+        print(f"[main] 时效二次核验后：新闻 {len(new_items)} 条"
+              + (f"，赛前内容 {', '.join(f'{k} {len(v)}条' for k, v in prematch.items())}" if prematch else ""))
+
+    # 没有任何符合时效/相关性的新内容时，不推送空消息
+    if not new_items and not prematch and not match_info:
+        print("[main] 没有符合时效与相关性要求的新消息，本次不推送")
+        return
 
     # 4. 组装消息（自动适应 4KB 限制）
     title, markdown_text = fit_message(config, new_items, match_info, is_demo, is_sample, prematch)

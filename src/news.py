@@ -4,6 +4,23 @@ import re
 import time
 import feedparser
 
+# 曼联强相关词：标题（或来源媒体名）必须命中其一，避免"顺带提到曼联"的无关新闻混入
+UNITED_RELEVANCE = re.compile(
+    r"(曼联|曼聯|红魔|紅魔|曼彻斯特联|曼徹斯特聯|老特拉福德|梦剧场|夢劇場|"
+    r"manchester\s+united|man\s+utd|man\s+united|mufc|old\s+trafford)",
+    re.IGNORECASE,
+)
+
+# 旧闻回顾 / 竞彩预测类标题：即使时间戳是新的（搬运、重发、SEO 聚合）也不要
+NEWS_BLACKLIST = re.compile(
+    r"(竞彩|竞猜|赔率|盘口|让球|北单|胜负彩|专家方案|连红|彩票|投注|买球|博彩|比分预测|预测比分|"
+    r"回顾|盘点|重温|纪念|周年|当年|昔日|往事|老照片|旧照|尘封|揭秘|鲜为人知)"
+)
+
+
+def _is_united_relevant(title, source=""):
+    return bool(UNITED_RELEVANCE.search(title or "") or UNITED_RELEVANCE.search(source or ""))
+
 
 def clean_title(title, source=""):
     """清洗标题：去掉来源后缀和 SEO 关键词堆砌，让推送简洁可读。"""
@@ -41,7 +58,7 @@ def entry_timestamp(entry):
     return 0
 
 
-def _build_item(entry, max_age_hours, seen_guid, seen_fp, cutoff):
+def _build_item(entry, max_age_hours, seen_guid, seen_fp, cutoff, united_only=False, blacklist=None):
     link = getattr(entry, "link", "")
     raw_title = getattr(entry, "title", "")
     if not link or not raw_title:
@@ -55,6 +72,12 @@ def _build_item(entry, max_age_hours, seen_guid, seen_fp, cutoff):
         return None
     src_core = re.sub(r"[\s\W_]+", "", source, flags=re.UNICODE)
     if src_core and core == src_core:
+        return None
+    # 相关性硬过滤：标题/来源必须明确提到曼联（不接受只在正文顺带提及的新闻）
+    if united_only and not _is_united_relevant(title, source):
+        return None
+    # 旧闻回顾、竞彩预测等非新闻内容，即使时间是新的也剔除
+    if blacklist and blacklist.search(title):
         return None
     fp = title_fingerprint(title)
     ts = entry_timestamp(entry)
@@ -96,7 +119,10 @@ def fetch_news(urls, limit=10, max_age_hours=24):
             print(f"[news] 抓取失败 {url}: {e}")
             continue
         for entry in feed.entries:
-            item = _build_item(entry, max_age_hours, seen_guid, seen_fp, cutoff)
+            item = _build_item(
+                entry, max_age_hours, seen_guid, seen_fp, cutoff,
+                united_only=True, blacklist=NEWS_BLACKLIST,
+            )
             if item:
                 items.append(item)
     # 用真实时间戳排序（不要用 RFC822 日期字符串排序，星期缩写会让顺序错乱）
